@@ -1,0 +1,36 @@
+name: Build Windows Portable
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install frontend dependencies
+        working-directory: script-manager
+        run: npm ci
+
+      - name: Build portable executable
+        working-directory: script-manager
+        run: npm run tauri build -- --no-bundle
+
+      - name: Upload portable exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: script-manager-portable
+          path: script-manager/src-tauri/target/release/script-manager.exe

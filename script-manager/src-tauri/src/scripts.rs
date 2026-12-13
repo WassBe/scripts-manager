@@ -5,7 +5,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
-use tauri::Manager;
 
 /// File extensions the manager knows how to run, matched case-insensitively.
 /// Shared with `runner::launch_command`, which picks the interpreter for
@@ -25,18 +24,16 @@ pub struct Script {
     pub path: String,
 }
 
-/// In-memory registry state, persisted to `scripts.json` in the app data directory.
+/// In-memory registry state, persisted to `scripts.json` next to the executable.
 #[derive(Default)]
 pub struct ScriptRegistry(pub Mutex<Vec<Script>>);
 
-/// Returns the path of the persisted registry file, creating the data directory if needed.
-fn registry_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|error| error.to_string())?;
-
-    fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
+/// Returns the path of the persisted registry file next to the executable.
+fn registry_file(_app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let exe_path = std::env::current_exe().map_err(|error| error.to_string())?;
+    let dir = exe_path
+        .parent()
+        .ok_or_else(|| "Cannot determine executable directory.".to_string())?;
 
     Ok(dir.join("scripts.json"))
 }

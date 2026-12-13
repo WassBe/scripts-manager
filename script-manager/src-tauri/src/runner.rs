@@ -291,6 +291,24 @@ pub fn start_script(
     Ok(())
 }
 
+/// Terminates a child process and its entire process tree on Windows.
+fn kill_process_tree(child: &mut Child) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let pid = child.id().to_string();
+        let status = Command::new("taskkill")
+            .args(["/F", "/T", "/PID", &pid])
+            .creation_flags(CREATE_NO_WINDOW)
+            .status();
+
+        if matches!(status, Ok(s) if s.success()) {
+            return Ok(());
+        }
+    }
+
+    child.kill().map_err(|error| error.to_string())
+}
+
 /// Stops a running script; the watcher thread reports the exit to the UI.
 #[tauri::command]
 pub fn stop_script(id: String, running: tauri::State<RunningScripts>) -> Result<(), String> {
@@ -298,7 +316,7 @@ pub fn stop_script(id: String, running: tauri::State<RunningScripts>) -> Result<
 
     let entry = map.get_mut(&id).ok_or("This script is not running.")?;
 
-    entry.child.kill().map_err(|error| error.to_string())
+    kill_process_tree(&mut entry.child)
 }
 
 /// Stops every running script; the watcher threads report each exit.
@@ -307,7 +325,7 @@ pub fn stop_all_scripts(running: tauri::State<RunningScripts>) -> Result<(), Str
     let mut map = running.0.lock().unwrap();
 
     for entry in map.values_mut() {
-        let _ = entry.child.kill();
+        let _ = kill_process_tree(&mut entry.child);
     }
 
     Ok(())
@@ -352,7 +370,7 @@ pub fn kill_if_running(running: &RunningScripts, id: &str) {
     let mut map = running.0.lock().unwrap();
 
     if let Some(entry) = map.get_mut(id) {
-        let _ = entry.child.kill();
+        let _ = kill_process_tree(&mut entry.child);
     }
 }
 
